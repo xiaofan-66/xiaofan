@@ -21,14 +21,14 @@ def test_ingest_query_and_delete_document(tmp_path: Path) -> None:
     _settings, database, documents, rag = build_services(tmp_path)
     document = documents.ingest_bytes(
         filename="notes.md",
-        content="# 项目说明\nPersonal RAG 是本地个人资料助手，可以根据上传内容回答问题。".encode(),
+        content="# 项目说明\nrag学习助手是本地学习资料助手，可以根据上传内容回答问题。".encode(),
     )
     assert document["status"] == "ready"
     assert document["chunk_count"] == 1
     stored_path = Path(document["file_path"])
     assert stored_path.exists()
 
-    result = rag.ask("Personal RAG 是什么？")
+    result = rag.ask("rag学习助手是什么？")
     assert result.no_recall is False
     assert result.answer_mode == "extractive"
     assert result.citations[0].filename == "notes.md"

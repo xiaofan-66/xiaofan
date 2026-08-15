@@ -1,4 +1,4 @@
-"""FastAPI backend and static HTML host for Personal RAG."""
+"""FastAPI backend and static HTML host for rag学习助手."""
 
 from __future__ import annotations
 
@@ -45,8 +45,8 @@ def build_runtime(settings: Settings) -> Runtime:
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     application = FastAPI(
-        title="Personal RAG",
-        description="本地个人资料助手",
+        title="rag学习助手",
+        description="本地学习资料助手",
         version="0.1.0",
     )
     application.state.runtime = build_runtime(settings or load_settings())
@@ -67,7 +67,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @application.get("/health")
     def health() -> dict[str, Any]:
-        return {"status": "ok", "service": "personal-rag"}
+        return {"status": "ok", "service": "rag-learning-assistant"}
 
     @application.get("/health/ready")
     def health_ready() -> dict[str, Any]:

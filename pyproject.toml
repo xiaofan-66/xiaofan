@@ -3,9 +3,9 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "personal-rag"
+name = "rag-learning-assistant"
 version = "0.1.0"
-description = "A local-first personal document assistant with grounded citations"
+description = "A local-first RAG learning assistant with grounded citations"
 authors = [{name = "xiaofan-66"}]
 readme = "README.md"
 requires-python = ">=3.10"

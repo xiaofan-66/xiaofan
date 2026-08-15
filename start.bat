@@ -3,7 +3,7 @@ setlocal
 cd /d "%~dp0"
 
 echo.
-echo  Personal RAG - Personal Document Assistant
+echo  RAG Learning Assistant
 echo  ==========================================
 echo.
 
@@ -39,7 +39,7 @@ echo [2/3] Checking project dependencies...
 ".venv\Scripts\python.exe" -m pip install --disable-pip-version-check -e .
 if %errorlevel% neq 0 goto :failed
 
-echo [3/3] Starting Personal RAG...
+echo [3/3] Starting RAG Learning Assistant...
 echo The browser will open automatically. Press Ctrl+C to stop.
 echo.
 ".venv\Scripts\python.exe" launcher.py

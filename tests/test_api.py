@@ -18,7 +18,7 @@ def test_html_and_health_are_served(tmp_path: Path) -> None:
         assert health.json()["ocr_ready"] is False
         page = client.get("/")
         assert page.status_code == 200
-        assert "Personal RAG" in page.text
+        assert "rag学习助手" in page.text
         assert 'id="ocr-base-url"' in page.text
         assert 'id="conversation-list"' in page.text
         assert ".docx" in page.text

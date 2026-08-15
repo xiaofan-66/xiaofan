@@ -5,7 +5,7 @@ PROJECT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 cd "$PROJECT_DIR"
 
 echo ""
-echo " Personal RAG - Personal Document Assistant"
+echo " rag学习助手 - RAG Learning Assistant"
 echo " =========================================="
 echo ""
 
@@ -25,6 +25,6 @@ fi
 echo "[2/3] Checking project dependencies..."
 .venv/bin/python -m pip install --disable-pip-version-check -e .
 
-echo "[3/3] Starting Personal RAG..."
+echo "[3/3] Starting rag学习助手..."
 echo "The browser will open automatically. Press Ctrl+C to stop."
 .venv/bin/python launcher.py

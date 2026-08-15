@@ -1,4 +1,4 @@
-"""Start Personal RAG and open the local HTML interface."""
+"""Start rag学习助手 and open the local HTML interface."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ def open_when_ready(url: str, *, timeout_seconds: int = 90) -> None:
     deadline = time.monotonic() + timeout_seconds
     while time.monotonic() < deadline:
         if personal_rag_is_ready(url):
-            print(f"\nPersonal RAG 已启动：{url}")
+            print(f"\nrag学习助手已启动：{url}")
             webbrowser.open(url)
             return
         time.sleep(0.4)
@@ -54,7 +54,7 @@ def main() -> None:
     url = f"http://{args.host}:{args.port}"
     if port_is_open(args.host, args.port):
         if personal_rag_is_ready(url):
-            print(f"Personal RAG 已经在运行：{url}")
+            print(f"rag学习助手已经在运行：{url}")
             if not args.no_browser:
                 webbrowser.open(url)
             return

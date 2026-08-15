@@ -1,6 +1,6 @@
 import { api } from "./api.js";
 
-const ACTIVE_KNOWLEDGE_BASE_KEY = "personal-rag.active-knowledge-base";
+const ACTIVE_KNOWLEDGE_BASE_KEY = "rag-learning-assistant.active-knowledge-base";
 const NEW_CONVERSATION_MARKER = "__new_conversation__";
 
 const state = {
@@ -77,7 +77,7 @@ function setBusy(value) {
 }
 
 function conversationStorageKey(knowledgeBaseId = state.selectedKnowledgeBaseId) {
-  return `personal-rag.active-conversation.${knowledgeBaseId}`;
+  return `rag-learning-assistant.active-conversation.${knowledgeBaseId}`;
 }
 
 function readStoredValue(key) {

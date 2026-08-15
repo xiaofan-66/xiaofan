@@ -1,4 +1,4 @@
-# Personal RAG：我是怎么把这个项目做出来的
+# rag学习助手：我是怎么把这个项目做出来的
 
 **作者：xiaofan-66**
 **项目性质：个人学习项目**
@@ -28,7 +28,7 @@
 后端我用了 FastAPI，页面用了原生 HTML、CSS 和 JavaScript，数据放在 SQLite 里，向量计算用 NumPy。
 
 ```text
-personal-rag/
+rag-learning-assistant/
 ├── src/personal_rag/
 │   ├── api/             # 页面需要调用的后端接口
 │   ├── ingestion/       # 按文件类型读取文档、切分文本

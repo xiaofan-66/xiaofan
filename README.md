@@ -1,8 +1,8 @@
-# Personal RAG · 个人资料助手
+# rag学习助手
 
 **作者：xiaofan-66｜个人学习项目**
 
-这是我做的一个本地个人资料助手。它可以一次上传多种格式的资料，并按 PDF、Word、PPT、Excel、文本、表格和图片分别处理。程序会读取或识别文字、切成小段并建立索引；提问时先从资料里找原文，再给出回答和引用。
+这是我做的一个本地学习资料助手，项目名称叫“rag学习助手”。它可以一次上传多种格式的资料，并按 PDF、Word、PPT、Excel、文本、表格和图片分别处理。程序会读取或识别文字、切成小段并建立索引；提问时先从资料里找原文，再给出回答和引用。
 
 项目使用原生 HTML/CSS/JavaScript + FastAPI，不需要 Streamlit、Node.js、Docker、Redis 或独立向量数据库。
 
@@ -66,8 +66,8 @@ python launcher.py --no-browser
 ## 快速体验
 
 1. 启动应用。
-2. 上传 [`data/sample/personal-rag-demo.md`](data/sample/personal-rag-demo.md)。
-3. 提问：“Personal RAG 的问答原则是什么？”
+2. 上传 [`data/sample/rag-learning-assistant-demo.md`](data/sample/rag-learning-assistant-demo.md)。
+3. 提问：“rag学习助手的问答原则是什么？”
 4. 展开回答下方的引用，查看章节和原文。
 
 默认使用本地 Hash Embedding，不需要模型或 API Key。它适合零配置演示和关键词相关的个人资料检索；需要更强语义能力时，可在设置页面切换为 OpenAI-compatible Embedding，然后重新索引现有资料。
