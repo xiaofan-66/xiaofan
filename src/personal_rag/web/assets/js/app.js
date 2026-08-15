@@ -1,8 +1,12 @@
 import { api } from "./api.js";
 
+const ACTIVE_KNOWLEDGE_BASE_KEY = "personal-rag.active-knowledge-base";
+const NEW_CONVERSATION_MARKER = "__new_conversation__";
+
 const state = {
   knowledgeBases: [],
   documents: [],
+  conversations: [],
   selectedKnowledgeBaseId: "default",
   selectedDocumentIds: new Set(),
   conversationId: null,
@@ -13,6 +17,9 @@ const state = {
 const elements = {
   knowledgeBaseSelect: document.getElementById("knowledge-base-select"),
   createKbButton: document.getElementById("create-kb-button"),
+  conversationCount: document.getElementById("conversation-count"),
+  conversationList: document.getElementById("conversation-list"),
+  sidebarNewChatButton: document.getElementById("sidebar-new-chat-button"),
   documentCount: document.getElementById("document-count"),
   fileInput: document.getElementById("file-input"),
   uploadZone: document.getElementById("upload-zone"),
@@ -23,6 +30,7 @@ const elements = {
   runtimeDot: document.getElementById("runtime-dot"),
   runtimeText: document.getElementById("runtime-text"),
   scopeLabel: document.getElementById("scope-label"),
+  chatTitle: document.getElementById("chat-title"),
   modelBadge: document.getElementById("model-badge"),
   newChatButton: document.getElementById("new-chat-button"),
   messages: document.getElementById("messages"),
@@ -66,6 +74,92 @@ function setBusy(value) {
   state.busy = value;
   elements.sendButton.disabled = value;
   elements.questionInput.disabled = value;
+}
+
+function conversationStorageKey(knowledgeBaseId = state.selectedKnowledgeBaseId) {
+  return `personal-rag.active-conversation.${knowledgeBaseId}`;
+}
+
+function readStoredValue(key) {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredValue(key, value) {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // The app still works when browser storage is unavailable.
+  }
+}
+
+function rememberKnowledgeBase() {
+  writeStoredValue(ACTIVE_KNOWLEDGE_BASE_KEY, state.selectedKnowledgeBaseId);
+}
+
+function rememberConversation(conversationId) {
+  writeStoredValue(conversationStorageKey(), conversationId || NEW_CONVERSATION_MARKER);
+}
+
+function rememberedConversation() {
+  const raw = readStoredValue(conversationStorageKey());
+  if (raw === null) return { found: false, id: null };
+  return { found: true, id: raw === NEW_CONVERSATION_MARKER ? null : raw };
+}
+
+function formatConversationTime(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const now = new Date();
+  if (date.toDateString() === now.toDateString()) {
+    return date.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
+  }
+  return date.toLocaleDateString("zh-CN", { month: "2-digit", day: "2-digit" });
+}
+
+function renderConversations() {
+  elements.conversationList.replaceChildren();
+  elements.conversationCount.textContent = `${state.conversations.length} 个`;
+  if (!state.conversations.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty-list";
+    empty.textContent = "还没有会话，发送问题后会自动保存。";
+    elements.conversationList.append(empty);
+    return;
+  }
+  for (const item of state.conversations) {
+    const card = document.createElement("div");
+    card.className = "conversation-card";
+    card.classList.toggle("active", item.id === state.conversationId);
+
+    const select = document.createElement("button");
+    select.type = "button";
+    select.className = "conversation-select";
+    select.title = item.title;
+    const title = document.createElement("span");
+    title.className = "conversation-title";
+    title.textContent = item.title || "未命名会话";
+    const meta = document.createElement("span");
+    meta.className = "conversation-meta";
+    const time = formatConversationTime(item.updated_at);
+    const rounds = Math.ceil((item.message_count || 0) / 2);
+    meta.textContent = [`${rounds} 轮`, time].filter(Boolean).join(" · ");
+    select.append(title, meta);
+    select.addEventListener("click", () => openConversation(item));
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "mini-button danger conversation-delete";
+    remove.textContent = "×";
+    remove.title = "删除会话";
+    remove.setAttribute("aria-label", `删除会话：${item.title}`);
+    remove.addEventListener("click", () => deleteConversation(item));
+    card.append(select, remove);
+    elements.conversationList.append(card);
+  }
 }
 
 function statusLabel(documentItem) {
@@ -176,6 +270,7 @@ async function loadKnowledgeBases() {
   if (!state.knowledgeBases.some((item) => item.id === state.selectedKnowledgeBaseId)) {
     state.selectedKnowledgeBaseId = state.knowledgeBases[0]?.id || "default";
   }
+  rememberKnowledgeBase();
   renderKnowledgeBases();
 }
 
@@ -185,6 +280,29 @@ async function loadDocuments() {
   const available = new Set(state.documents.map((item) => item.id));
   state.selectedDocumentIds = new Set([...state.selectedDocumentIds].filter((id) => available.has(id)));
   renderDocuments();
+}
+
+async function loadConversations({ restore = false } = {}) {
+  const result = await api.conversations(state.selectedKnowledgeBaseId);
+  state.conversations = result.items;
+  const available = new Set(state.conversations.map((item) => item.id));
+  if (state.conversationId && !available.has(state.conversationId)) state.conversationId = null;
+  renderConversations();
+  if (!restore) return;
+
+  const remembered = rememberedConversation();
+  if (remembered.found && remembered.id === null) {
+    showNewConversation({ persist: false });
+    return;
+  }
+  const target = remembered.id
+    ? state.conversations.find((item) => item.id === remembered.id)
+    : state.conversations[0];
+  if (target) {
+    await openConversation(target, { quiet: true });
+  } else {
+    showNewConversation({ persist: false });
+  }
 }
 
 async function loadSettings() {
@@ -204,6 +322,66 @@ async function loadSettings() {
   elements.scoreThreshold.value = state.settings.score_threshold;
   elements.thresholdValue.textContent = Number(state.settings.score_threshold).toFixed(2);
   elements.modelBadge.textContent = state.settings.llm_ready ? state.settings.llm_model : "检索摘录模式";
+}
+
+function showNewConversation({ persist = true } = {}) {
+  state.conversationId = null;
+  if (persist) rememberConversation(null);
+  elements.chatTitle.textContent = "与资料对话";
+  elements.messages.replaceChildren();
+  const card = document.createElement("section");
+  card.className = "welcome-card";
+  card.id = "welcome";
+  const mark = document.createElement("div");
+  mark.className = "welcome-mark";
+  mark.textContent = "◎";
+  const title = document.createElement("h2");
+  title.textContent = "新对话已准备好";
+  const text = document.createElement("p");
+  text.textContent = "发送第一条问题后，会话会自动保存到左侧列表。";
+  card.append(mark, title, text);
+  elements.messages.append(card);
+  renderConversations();
+  elements.questionInput.focus();
+}
+
+async function openConversation(item, { quiet = false } = {}) {
+  if (state.busy) {
+    if (!quiet) toast("请等待当前操作完成");
+    return;
+  }
+  state.conversationId = item.id;
+  rememberConversation(item.id);
+  elements.chatTitle.textContent = item.title || "历史会话";
+  renderConversations();
+  elements.messages.replaceChildren();
+  const loading = document.createElement("div");
+  loading.className = "empty-list";
+  loading.textContent = "正在加载会话…";
+  elements.messages.append(loading);
+  setBusy(true);
+  try {
+    const result = await api.conversationMessages(item.id);
+    elements.messages.replaceChildren();
+    for (const message of result.items) {
+      if (message.role === "user" || message.role === "assistant") {
+        appendMessage(message.role, message.content, message.citations || []);
+      }
+    }
+    if (!result.items.length) {
+      const empty = document.createElement("div");
+      empty.className = "empty-list";
+      empty.textContent = "这个会话还没有消息。";
+      elements.messages.append(empty);
+    }
+    elements.messages.scrollTop = elements.messages.scrollHeight;
+  } catch (error) {
+    showNewConversation();
+    await loadConversations().catch(() => {});
+    if (!quiet) toast(error.message, true);
+  } finally {
+    setBusy(false);
+  }
 }
 
 function removeWelcome() {
@@ -294,6 +472,7 @@ function appendTyping() {
 async function sendQuestion(question) {
   const normalized = question.trim();
   if (!normalized || state.busy) return;
+  const creatingConversation = !state.conversationId;
   appendMessage("user", normalized);
   elements.questionInput.value = "";
   resizeComposer();
@@ -307,12 +486,16 @@ async function sendQuestion(question) {
       conversation_id: state.conversationId,
     });
     state.conversationId = result.conversation_id;
+    rememberConversation(result.conversation_id);
+    if (creatingConversation) elements.chatTitle.textContent = normalized.slice(0, 60);
     typing.remove();
     appendMessage("assistant", result.answer, result.citations || []);
+    loadConversations().catch(() => {});
   } catch (error) {
     typing.remove();
     appendMessage("assistant", `请求失败：${error.message}`);
     toast(error.message, true);
+    loadConversations().catch(() => {});
   } finally {
     setBusy(false);
     elements.questionInput.focus();
@@ -350,6 +533,18 @@ async function deleteDocument(item) {
   }
 }
 
+async function deleteConversation(item) {
+  if (!window.confirm(`确定删除会话“${item.title}”吗？其中的消息和引用会一起删除。`)) return;
+  try {
+    await api.deleteConversation(item.id);
+    if (state.conversationId === item.id) showNewConversation();
+    await loadConversations();
+    toast("会话已删除");
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
 async function reindexDocument(documentId) {
   toast("正在重新索引，请稍候…");
   try {
@@ -370,9 +565,10 @@ function resizeComposer() {
 function wireEvents() {
   elements.knowledgeBaseSelect.addEventListener("change", async () => {
     state.selectedKnowledgeBaseId = elements.knowledgeBaseSelect.value;
+    rememberKnowledgeBase();
     state.selectedDocumentIds.clear();
-    state.conversationId = null;
-    await loadDocuments();
+    showNewConversation({ persist: false });
+    await Promise.all([loadDocuments(), loadConversations({ restore: true })]);
   });
   elements.createKbButton.addEventListener("click", () => elements.knowledgeBaseDialog.showModal());
   elements.settingsButton.addEventListener("click", () => elements.settingsDialog.showModal());
@@ -409,22 +605,15 @@ function wireEvents() {
     }
   });
   document.querySelectorAll(".suggestion").forEach((button) => button.addEventListener("click", () => sendQuestion(button.dataset.question)));
-  elements.newChatButton.addEventListener("click", () => {
-    state.conversationId = null;
-    elements.messages.replaceChildren();
-    const card = document.createElement("section");
-    card.className = "welcome-card";
-    card.id = "welcome";
-    const mark = document.createElement("div");
-    mark.className = "welcome-mark";
-    mark.textContent = "◎";
-    const title = document.createElement("h2");
-    title.textContent = "新对话已准备好";
-    const text = document.createElement("p");
-    text.textContent = "继续从当前资料库提问，或在左侧选择具体资料限定范围。";
-    card.append(mark, title, text);
-    elements.messages.append(card);
-  });
+  const startNewConversation = () => {
+    if (state.busy) {
+      toast("请等待当前操作完成");
+      return;
+    }
+    showNewConversation();
+  };
+  elements.newChatButton.addEventListener("click", startNewConversation);
+  elements.sidebarNewChatButton.addEventListener("click", startNewConversation);
 
   elements.scoreThreshold.addEventListener("input", () => {
     elements.thresholdValue.textContent = Number(elements.scoreThreshold.value).toFixed(2);
@@ -469,11 +658,12 @@ function wireEvents() {
         description: elements.knowledgeBaseDescription.value.trim(),
       });
       state.selectedKnowledgeBaseId = result.item.id;
+      rememberKnowledgeBase();
       state.selectedDocumentIds.clear();
-      state.conversationId = null;
+      showNewConversation();
       elements.knowledgeBaseDialog.close();
       elements.knowledgeBaseForm.reset();
-      await Promise.all([loadKnowledgeBases(), loadDocuments()]);
+      await Promise.all([loadKnowledgeBases(), loadDocuments(), loadConversations()]);
       toast("资料库已创建");
     } catch (error) {
       toast(error.message, true);
@@ -487,8 +677,9 @@ async function initialize() {
     const health = await api.health();
     elements.runtimeDot.classList.add("ok");
     elements.runtimeText.textContent = `${health.database.ready_documents} 份资料 · ${health.database.chunks} 个片段`;
+    state.selectedKnowledgeBaseId = readStoredValue(ACTIVE_KNOWLEDGE_BASE_KEY) || "default";
     await Promise.all([loadSettings(), loadKnowledgeBases()]);
-    await loadDocuments();
+    await Promise.all([loadDocuments(), loadConversations({ restore: true })]);
   } catch (error) {
     elements.runtimeText.textContent = "服务未就绪";
     toast(error.message, true);

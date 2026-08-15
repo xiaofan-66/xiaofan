@@ -36,6 +36,9 @@ export const api = {
   },
   deleteDocument: (documentId) => request(`/api/documents/${encodeURIComponent(documentId)}`, { method: "DELETE" }),
   reindexDocument: (documentId) => request(`/api/documents/${encodeURIComponent(documentId)}/reindex`, { method: "POST" }),
+  conversations: (knowledgeBaseId) => request(`/api/conversations?knowledge_base_id=${encodeURIComponent(knowledgeBaseId)}`),
+  conversationMessages: (conversationId) => request(`/api/conversations/${encodeURIComponent(conversationId)}/messages`),
+  deleteConversation: (conversationId) => request(`/api/conversations/${encodeURIComponent(conversationId)}`, { method: "DELETE" }),
   chat: (payload) => request("/api/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

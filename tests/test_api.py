@@ -20,6 +20,7 @@ def test_html_and_health_are_served(tmp_path: Path) -> None:
         assert page.status_code == 200
         assert "Personal RAG" in page.text
         assert 'id="ocr-base-url"' in page.text
+        assert 'id="conversation-list"' in page.text
         assert ".docx" in page.text
 
 
@@ -101,3 +102,37 @@ def test_duplicate_upload_returns_clear_error(tmp_path: Path) -> None:
         duplicate = client.post("/api/documents/upload", files=files)
         assert duplicate.status_code == 400
         assert duplicate.json()["errors"][0]["duplicate"] is True
+
+
+def test_conversations_are_filtered_restored_and_deleted(tmp_path: Path) -> None:
+    with client_for(tmp_path) as client:
+        default_chat = client.post(
+            "/api/chat",
+            json={"question": "默认知识库问题", "knowledge_base_id": "default"},
+        )
+        assert default_chat.status_code == 200
+        default_id = default_chat.json()["conversation_id"]
+
+        created = client.post(
+            "/api/knowledge-bases",
+            json={"name": "第二资料库", "description": "会话隔离测试"},
+        )
+        second_id = created.json()["item"]["id"]
+        second_chat = client.post(
+            "/api/chat",
+            json={"question": "第二知识库问题", "knowledge_base_id": second_id},
+        )
+        assert second_chat.status_code == 200
+
+        default_list = client.get("/api/conversations?knowledge_base_id=default").json()["items"]
+        second_list = client.get(f"/api/conversations?knowledge_base_id={second_id}").json()["items"]
+        assert [item["id"] for item in default_list] == [default_id]
+        assert [item["id"] for item in second_list] == [second_chat.json()["conversation_id"]]
+
+        messages = client.get(f"/api/conversations/{default_id}/messages")
+        assert messages.status_code == 200
+        assert [item["role"] for item in messages.json()["items"]] == ["user", "assistant"]
+
+        deleted = client.delete(f"/api/conversations/{default_id}")
+        assert deleted.status_code == 200
+        assert client.get(f"/api/conversations/{default_id}/messages").status_code == 404

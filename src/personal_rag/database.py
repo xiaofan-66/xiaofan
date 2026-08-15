@@ -13,6 +13,10 @@ from uuid import uuid4
 import numpy as np
 
 
+MAX_CONVERSATION_ROUNDS = 5
+MESSAGES_PER_ROUND = 2
+
+
 def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -108,6 +112,7 @@ class Database:
                 """
             )
         self.ensure_default_knowledge_base()
+        self.prune_all_conversations()
 
     def ensure_default_knowledge_base(self) -> dict[str, Any]:
         with self.connect() as connection:
@@ -305,6 +310,36 @@ class Database:
             row = connection.execute("SELECT * FROM conversations WHERE id = ?", (conversation_id,)).fetchone()
         return dict(row) if row else None
 
+    @staticmethod
+    def _prune_conversation(
+        connection: sqlite3.Connection,
+        conversation_id: str,
+        max_rounds: int = MAX_CONVERSATION_ROUNDS,
+    ) -> int:
+        keep_messages = max(1, max_rounds) * MESSAGES_PER_ROUND
+        cursor = connection.execute(
+            """
+            DELETE FROM messages
+            WHERE conversation_id = ?
+              AND id NOT IN (
+                  SELECT id FROM messages
+                  WHERE conversation_id = ?
+                  ORDER BY created_at DESC, rowid DESC
+                  LIMIT ?
+              )
+            """,
+            (conversation_id, conversation_id, keep_messages),
+        )
+        return cursor.rowcount
+
+    def prune_all_conversations(self, max_rounds: int = MAX_CONVERSATION_ROUNDS) -> int:
+        removed = 0
+        with self.connect() as connection:
+            conversation_ids = connection.execute("SELECT id FROM conversations").fetchall()
+            for row in conversation_ids:
+                removed += self._prune_conversation(connection, str(row["id"]), max_rounds)
+        return removed
+
     def add_message(
         self,
         conversation_id: str,
@@ -320,6 +355,8 @@ class Database:
                 (message_id, conversation_id, role, content, json.dumps(list(citations or []), ensure_ascii=False), now),
             )
             connection.execute("UPDATE conversations SET updated_at = ? WHERE id = ?", (now, conversation_id))
+            if role == "assistant":
+                self._prune_conversation(connection, conversation_id)
             row = connection.execute("SELECT * FROM messages WHERE id = ?", (message_id,)).fetchone()
         result = dict(row) if row else {}
         if result:
@@ -329,7 +366,15 @@ class Database:
     def list_messages(self, conversation_id: str, limit: int = 100) -> list[dict[str, Any]]:
         with self.connect() as connection:
             rows = connection.execute(
-                "SELECT * FROM messages WHERE conversation_id = ? ORDER BY created_at ASC LIMIT ?",
+                """
+                SELECT * FROM (
+                    SELECT * FROM messages
+                    WHERE conversation_id = ?
+                    ORDER BY created_at DESC
+                    LIMIT ?
+                ) recent_messages
+                ORDER BY created_at ASC
+                """,
                 (conversation_id, max(1, min(500, limit))),
             ).fetchall()
         results = []
@@ -339,18 +384,26 @@ class Database:
             results.append(item)
         return results
 
-    def list_conversations(self, limit: int = 50) -> list[dict[str, Any]]:
+    def list_conversations(
+        self,
+        knowledge_base_id: str | None = None,
+        limit: int = 50,
+    ) -> list[dict[str, Any]]:
+        where = "WHERE c.knowledge_base_id = ?" if knowledge_base_id else ""
+        parameters: list[Any] = [knowledge_base_id] if knowledge_base_id else []
+        parameters.append(max(1, min(200, limit)))
         with self.connect() as connection:
             rows = connection.execute(
-                """
+                f"""
                 SELECT c.*, COUNT(m.id) AS message_count
                 FROM conversations c
                 LEFT JOIN messages m ON m.conversation_id = c.id
+                {where}
                 GROUP BY c.id
                 ORDER BY c.updated_at DESC
                 LIMIT ?
                 """,
-                (max(1, min(200, limit)),),
+                parameters,
             ).fetchall()
         return [dict(row) for row in rows]
 

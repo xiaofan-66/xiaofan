@@ -192,14 +192,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return result.as_dict()
 
     @application.get("/api/conversations")
-    def list_conversations() -> dict[str, Any]:
-        return {"items": runtime().database.list_conversations()}
+    def list_conversations(knowledge_base_id: str | None = None) -> dict[str, Any]:
+        return {"items": runtime().database.list_conversations(knowledge_base_id=knowledge_base_id)}
 
     @application.get("/api/conversations/{conversation_id}/messages")
     def list_messages(conversation_id: str) -> dict[str, Any]:
         if not runtime().database.get_conversation(conversation_id):
             raise HTTPException(status_code=404, detail="对话不存在")
-        return {"items": runtime().database.list_messages(conversation_id)}
+        return {"items": runtime().database.list_messages(conversation_id, limit=500)}
 
     @application.delete("/api/conversations/{conversation_id}")
     def delete_conversation(conversation_id: str) -> dict[str, Any]:

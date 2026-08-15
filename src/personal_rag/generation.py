@@ -11,6 +11,7 @@ from personal_rag.schemas import RetrievedChunk
 
 
 logger = logging.getLogger(__name__)
+MAX_HISTORY_MESSAGES = 10
 
 
 SYSTEM_PROMPT = """你是一个个人资料助手。请严格根据“资料片段”回答用户问题。
@@ -75,7 +76,7 @@ class AnswerGenerator:
         if not self.settings.llm_ready:
             return self._extractive(hits)
         messages: list[dict[str, str]] = [{"role": "system", "content": SYSTEM_PROMPT}]
-        for item in list(history or [])[-6:]:
+        for item in list(history or [])[-MAX_HISTORY_MESSAGES:]:
             role = str(item.get("role") or "")
             content = str(item.get("content") or "")
             if role in {"user", "assistant"} and content:

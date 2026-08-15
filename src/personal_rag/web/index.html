@@ -27,6 +27,17 @@
         <select id="knowledge-base-select" class="field"></select>
       </section>
 
+      <section class="sidebar-section conversations-section">
+        <div class="section-label-row">
+          <span class="section-label">会话</span>
+          <div class="section-tools">
+            <span id="conversation-count" class="muted tiny">0 个</span>
+            <button id="sidebar-new-chat-button" class="icon-button small" title="新建会话" aria-label="新建会话">＋</button>
+          </div>
+        </div>
+        <div id="conversation-list" class="conversation-list" aria-live="polite"></div>
+      </section>
+
       <section class="sidebar-section grow">
         <div class="section-label-row">
           <span class="section-label">资料</span>

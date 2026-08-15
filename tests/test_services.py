@@ -74,3 +74,21 @@ def test_local_settings_never_return_api_keys(tmp_path: Path) -> None:
     assert settings.ocr_api_key == "ocr-super-secret-key"
     assert "super-secret-key" not in str(settings.public_dict())
     assert "ocr-super-secret-key" not in str(settings.public_dict())
+
+
+def test_conversation_keeps_only_five_rounds_and_reads_latest_messages(tmp_path: Path) -> None:
+    _settings, database, _documents, _rag = build_services(tmp_path)
+    conversation = database.create_conversation("default", "五轮记忆测试")
+    for index in range(6):
+        database.add_message(conversation["id"], "user", f"问题 {index}")
+        database.add_message(conversation["id"], "assistant", f"回答 {index}")
+
+    messages = database.list_messages(conversation["id"])
+    assert len(messages) == 10
+    assert messages[0]["content"] == "问题 1"
+    assert messages[-1]["content"] == "回答 5"
+
+    latest_four = database.list_messages(conversation["id"], limit=4)
+    assert [item["content"] for item in latest_four] == ["问题 4", "回答 4", "问题 5", "回答 5"]
+    listed = database.list_conversations(knowledge_base_id="default")
+    assert listed[0]["message_count"] == 10
