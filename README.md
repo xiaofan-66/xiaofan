@@ -1,10 +1,12 @@
 # Personal RAG · 个人资料助手
 
-一个本地优先、单用户的轻量 RAG Demo。上传 PDF、Markdown 或 TXT，应用会在本地解析、切块和建立索引，然后根据资料回答问题，并展示文件名、页码、章节与原文引用。
+**作者：xiaofan-66｜个人学习项目**
+
+这是我做的一个本地个人资料助手。上传 PDF、Markdown 或 TXT 后，程序会在本地读取文字、切成小段并建立索引。提问时，它会先从资料里找原文，再给出回答，并显示文件名、页码、章节和引用。
 
 项目使用原生 HTML/CSS/JavaScript + FastAPI，不需要 Streamlit、Node.js、Docker、Redis 或独立向量数据库。
 
-完整的背景、功能、文档处理流程与技术说明见 [`docs/project-introduction.md`](docs/project-introduction.md)。
+我是怎么一步一步把项目做出来的，以及文档上传和问答的完整流程，都写在 [`docs/project-introduction.md`](docs/project-introduction.md) 里。
 
 ## 功能
 

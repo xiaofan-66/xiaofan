@@ -146,6 +146,7 @@ button { cursor: pointer; }
 .mini-button.danger:hover { color: var(--danger); }
 
 .sidebar-footer { padding-top: 12px; border-top: 1px solid var(--line); }
+.project-credit { margin: 12px 0 0; color: var(--muted); font-size: 11px; text-align: center; }
 .runtime-line { display: flex; align-items: center; gap: 7px; margin-top: 12px; color: var(--muted); font-size: 11px; }
 .status-dot { width: 7px; height: 7px; background: #adb6b1; border-radius: 50%; }
 .status-dot.ok { background: #38a16f; box-shadow: 0 0 0 3px rgba(56, 161, 111, .12); }
