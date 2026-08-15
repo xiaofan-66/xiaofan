@@ -4,6 +4,8 @@
 
 项目使用原生 HTML/CSS/JavaScript + FastAPI，不需要 Streamlit、Node.js、Docker、Redis 或独立向量数据库。
 
+完整的背景、功能、文档处理流程与技术说明见 [`docs/project-introduction.md`](docs/project-introduction.md)。
+
 ## 功能
 
 - 拖放上传 PDF、Markdown、TXT，可一次上传多个文件。
