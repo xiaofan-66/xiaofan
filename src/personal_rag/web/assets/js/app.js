@@ -35,6 +35,10 @@ const elements = {
   llmModel: document.getElementById("llm-model"),
   llmApiKey: document.getElementById("llm-api-key"),
   apiKeyHint: document.getElementById("api-key-hint"),
+  ocrBaseUrl: document.getElementById("ocr-base-url"),
+  ocrModel: document.getElementById("ocr-model"),
+  ocrApiKey: document.getElementById("ocr-api-key"),
+  ocrApiKeyHint: document.getElementById("ocr-api-key-hint"),
   embeddingProvider: document.getElementById("embedding-provider"),
   embeddingModel: document.getElementById("embedding-model"),
   embeddingDimension: document.getElementById("embedding-dimension"),
@@ -124,7 +128,7 @@ function renderDocuments() {
     const [label, className] = statusLabel(item);
     const meta = document.createElement("div");
     meta.className = "document-meta";
-    const parts = [label, formatBytes(item.size_bytes)];
+    const parts = [item.file_type?.toUpperCase(), label, formatBytes(item.size_bytes)];
     if (item.page_count) parts.push(`${item.page_count} 页`);
     if (item.chunk_count) parts.push(`${item.chunk_count} 段`);
     meta.textContent = parts.filter(Boolean).join(" · ");
@@ -189,6 +193,10 @@ async function loadSettings() {
   elements.llmModel.value = state.settings.llm_model || "";
   elements.llmApiKey.value = "";
   elements.apiKeyHint.textContent = state.settings.has_api_key ? `已配置：${state.settings.masked_api_key}` : "尚未配置";
+  elements.ocrBaseUrl.value = state.settings.ocr_base_url || "";
+  elements.ocrModel.value = state.settings.ocr_model || "";
+  elements.ocrApiKey.value = "";
+  elements.ocrApiKeyHint.textContent = state.settings.has_ocr_api_key ? `已配置：${state.settings.masked_ocr_api_key}` : "尚未配置";
   elements.embeddingProvider.value = state.settings.embedding_provider;
   elements.embeddingModel.value = state.settings.embedding_model;
   elements.embeddingDimension.value = state.settings.embedding_dimension;
@@ -323,6 +331,7 @@ async function uploadFiles(files) {
     await Promise.all([loadDocuments(), loadKnowledgeBases()]);
   } catch (error) {
     toast(error.message, true);
+    await loadDocuments().catch(() => {});
   } finally {
     elements.uploadProgress.classList.add("hidden");
     elements.fileInput.value = "";
@@ -425,6 +434,8 @@ function wireEvents() {
     const payload = {
       llm_base_url: elements.llmBaseUrl.value.trim(),
       llm_model: elements.llmModel.value.trim(),
+      ocr_base_url: elements.ocrBaseUrl.value.trim(),
+      ocr_model: elements.ocrModel.value.trim(),
       embedding_provider: elements.embeddingProvider.value,
       embedding_model: elements.embeddingModel.value.trim(),
       embedding_dimension: Number(elements.embeddingDimension.value),
@@ -432,12 +443,19 @@ function wireEvents() {
       score_threshold: Number(elements.scoreThreshold.value),
     };
     if (elements.llmApiKey.value.trim()) payload.llm_api_key = elements.llmApiKey.value.trim();
+    if (elements.ocrApiKey.value.trim()) payload.ocr_api_key = elements.ocrApiKey.value.trim();
     try {
       const result = await api.saveSettings(payload);
       state.settings = result.settings;
       elements.settingsDialog.close();
       await Promise.all([loadSettings(), loadDocuments()]);
-      toast(result.reindex_required ? "设置已保存；Embedding 设置已变化，请重新索引资料" : "设置已保存");
+      if (result.reindex_required) {
+        toast("设置已保存；Embedding 设置已变化，请重新索引资料");
+      } else if (result.ocr_settings_changed) {
+        toast("OCR 设置已保存；之前处理失败的扫描资料可以点击重新索引");
+      } else {
+        toast("设置已保存");
+      }
     } catch (error) {
       toast(error.message, true);
     }

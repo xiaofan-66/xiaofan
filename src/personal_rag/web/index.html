@@ -36,12 +36,12 @@
         <label id="upload-zone" class="upload-zone" for="file-input">
           <span class="upload-icon" aria-hidden="true">↑</span>
           <strong>上传资料</strong>
-          <small>拖放或选择 PDF、MD、TXT</small>
-          <input id="file-input" type="file" accept=".pdf,.md,.markdown,.txt" multiple hidden>
+          <small>PDF、Office、文本、表格、图片</small>
+          <input id="file-input" type="file" accept=".pdf,.docx,.pptx,.xlsx,.xlsm,.md,.markdown,.txt,.csv,.tsv,.png,.jpg,.jpeg,.webp" multiple hidden>
         </label>
         <div id="upload-progress" class="upload-progress hidden" role="status">
           <span class="spinner"></span>
-          <span>正在解析并建立索引…</span>
+          <span>正在按文件类型解析并建立索引…</span>
         </div>
 
         <div class="scope-hint">
@@ -53,7 +53,7 @@
 
       <footer class="sidebar-footer">
         <button id="settings-button" class="secondary-button full-width">
-          <span aria-hidden="true">⚙</span> 模型与检索设置
+          <span aria-hidden="true">⚙</span> 模型、OCR 与检索设置
         </button>
         <p class="project-credit">个人项目 · xiaofan-66</p>
         <div class="runtime-line">
@@ -102,13 +102,14 @@
     <form id="settings-form" method="dialog">
       <div class="modal-header">
         <div>
-          <h2>模型与检索设置</h2>
-          <p>未配置大模型时，应用仍会返回最相关的资料摘录。</p>
+          <h2>模型、OCR 与检索设置</h2>
+          <p>OCR 用于扫描 PDF 和图片；密钥只保存在本机。</p>
         </div>
         <button type="button" class="icon-button close-dialog" aria-label="关闭">×</button>
       </div>
 
       <div class="form-grid">
+        <div class="form-section-title span-2">回答模型（可选）</div>
         <label class="form-field span-2">
           <span>API Base URL</span>
           <input id="llm-base-url" type="url" placeholder="例如 https://api.example.com/v1">
@@ -122,6 +123,24 @@
           <input id="llm-api-key" type="password" autocomplete="off" placeholder="留空表示不修改">
           <small id="api-key-hint">尚未配置</small>
         </label>
+
+        <div class="form-section-title span-2">OCR 接口（扫描 PDF 和图片）</div>
+        <label class="form-field span-2">
+          <span>OCR API Base URL</span>
+          <input id="ocr-base-url" type="url" placeholder="例如 https://api.example.com/v1">
+          <small>使用 OpenAI-compatible 视觉接口，可以和回答模型共用服务。</small>
+        </label>
+        <label class="form-field">
+          <span>OCR 模型名称</span>
+          <input id="ocr-model" type="text" placeholder="例如视觉模型名称">
+        </label>
+        <label class="form-field">
+          <span>OCR API Key</span>
+          <input id="ocr-api-key" type="password" autocomplete="off" placeholder="留空表示不修改">
+          <small id="ocr-api-key-hint">尚未配置</small>
+        </label>
+
+        <div class="form-section-title span-2">向量与检索</div>
         <label class="form-field">
           <span>Embedding 方式</span>
           <select id="embedding-provider">
@@ -150,7 +169,7 @@
 
       <div class="privacy-note">
         <strong>隐私提醒</strong>
-        <p>使用远程模型或远程 Embedding 时，检索片段会发送给对应服务商。敏感资料请使用可信的本地接口。</p>
+        <p>使用远程 OCR 时，扫描页或图片会发送给对应服务商；使用远程模型或 Embedding 时，文字片段也会发送。敏感资料请使用可信接口。</p>
       </div>
       <div class="modal-actions">
         <button type="button" class="secondary-button close-dialog">取消</button>

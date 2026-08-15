@@ -2,7 +2,7 @@
 
 **作者：xiaofan-66｜个人学习项目**
 
-这是我做的一个本地个人资料助手。上传 PDF、Markdown 或 TXT 后，程序会在本地读取文字、切成小段并建立索引。提问时，它会先从资料里找原文，再给出回答，并显示文件名、页码、章节和引用。
+这是我做的一个本地个人资料助手。它可以一次上传多种格式的资料，并按 PDF、Word、PPT、Excel、文本、表格和图片分别处理。程序会读取或识别文字、切成小段并建立索引；提问时先从资料里找原文，再给出回答和引用。
 
 项目使用原生 HTML/CSS/JavaScript + FastAPI，不需要 Streamlit、Node.js、Docker、Redis 或独立向量数据库。
 
@@ -10,7 +10,9 @@
 
 ## 功能
 
-- 拖放上传 PDF、Markdown、TXT，可一次上传多个文件。
+- 一次混合上传多份 PDF、DOCX、PPTX、XLSX/XLSM、Markdown、TXT、CSV/TSV 或图片。
+- PDF 按页、Word 按标题和表格、PPT 按幻灯片、Excel 按工作表分别提取内容。
+- 可手动配置 OpenAI-compatible OCR 接口，处理扫描 PDF、图片和图片型 PPT 页面。
 - 文件哈希去重、删除和重新索引。
 - 创建多个资料库，隔离不同主题的资料。
 - 选择整个资料库或指定文件作为问答范围。
@@ -69,15 +71,38 @@ python launcher.py --no-browser
 
 默认使用本地 Hash Embedding，不需要模型或 API Key。它适合零配置演示和关键词相关的个人资料检索；需要更强语义能力时，可在设置页面切换为 OpenAI-compatible Embedding，然后重新索引现有资料。
 
-## 大模型设置
+## 各类文档怎么处理
 
-应用未配置大模型时也能启动，会直接展示最相关的资料摘录。需要生成式回答时，在页面左下角打开“模型与检索设置”，填写：
+| 文件类型 | 处理方式 | 保留的位置信息 |
+|---|---|---|
+| PDF | 优先逐页提取文字；文字太少时按页调用 OCR | PDF 页码 |
+| DOCX | 按标题、正文和表格读取 | Word 标题 |
+| PPTX | 按幻灯片读取文本和表格；图片型页面可调用 OCR | 幻灯片页码和标题 |
+| XLSX/XLSM | 按工作表逐行读取单元格 | 工作表名称 |
+| Markdown | 读取正文并识别 Markdown 标题 | 章节标题 |
+| TXT | 按 UTF-8、GB18030 等编码读取 | 文本内容 |
+| CSV/TSV | 按行和单元格读取 | 表格数据 |
+| PNG/JPG/JPEG/WEBP | 调用已配置的 OCR 接口 | 图片 OCR |
+
+同一次上传可以混合选择不同格式。后端会根据扩展名自动选择对应的解析器，每份文件分别返回成功或失败结果。
+
+## 大模型与 OCR 设置
+
+应用未配置大模型时也能启动，会直接展示最相关的资料摘录。需要生成式回答时，在页面左下角打开“模型、OCR 与检索设置”，填写回答模型的：
 
 - API Base URL
 - 模型名称
 - API Key（本地接口可以留空）
 
-配置保存在 `data/runtime/settings.json`，已被 `.gitignore` 排除。API Key 不会通过查询接口返回原文。
+扫描 PDF 和图片需要在同一个窗口填写 OCR 的：
+
+- OCR API Base URL
+- 支持看图的模型名称
+- OCR API Key（由用户手动填写，本地接口可以留空）
+
+OCR 使用 OpenAI-compatible 视觉消息格式。普通文字 PDF 不会调用 OCR；只有页面文字太少、图片文件或图片型 PPT 页面才会发送图片。未配置 OCR 时上传扫描资料会显示处理失败，配置完成后可点击资料旁边的“重新索引”。
+
+配置保存在 `data/runtime/settings.json`，已被 `.gitignore` 排除。两个 API Key 都只保存在本机，设置查询接口只返回掩码，不会返回密钥原文。
 
 也可以复制 `.env.example` 为 `.env` 后配置环境变量。环境变量优先级高于页面设置。
 
@@ -87,6 +112,7 @@ python launcher.py --no-browser
 - SQLite 数据库和本地设置保存在 `data/runtime/`。
 - 这些目录不会被 Git 提交。
 - 服务默认只监听 `127.0.0.1`，不会主动暴露到局域网。
+- 使用远程 OCR 时，扫描页或图片会发送给 OCR 服务商。
 - 使用远程 LLM 或远程 Embedding 时，检索到的资料片段会发送给对应服务商。
 - 不要把私人资料、付费教材、API Key、数据库或模型文件提交到公开仓库。
 
@@ -96,12 +122,12 @@ python launcher.py --no-browser
 Browser (HTML/CSS/JavaScript)
              |
           FastAPI
-       /      |      \
-  Documents   RAG    Settings
-       |       |        |
- Local files  |   local settings.json
-       |       |
-       +---- SQLite ----+
+       /       |        \
+ Documents    RAG     Settings
+    /   \       |         |
+Parser  OCR     |   local settings.json
+    \   /       |
+     +- SQLite -+
                |
         NumPy cosine search
                |
@@ -116,13 +142,14 @@ Browser (HTML/CSS/JavaScript)
 ```text
 src/personal_rag/
 ├── api/                 # FastAPI 路由和请求模型
-├── ingestion/           # PDF/Markdown/TXT 解析与切块
+├── ingestion/           # 各类文档解析、OCR 分流与切块
 ├── services/            # 文档生命周期和 RAG 编排
 ├── web/                 # 原生 HTML/CSS/JavaScript
 ├── config.py            # 环境变量与本地配置
 ├── database.py          # SQLite 存储
 ├── embeddings.py        # 本地 Hash / OpenAI-compatible Embedding
 ├── generation.py        # 严格基于资料的回答生成
+├── ocr.py               # OpenAI-compatible 图片文字识别
 └── vector_store.py      # NumPy 余弦检索
 ```
 
@@ -131,8 +158,8 @@ src/personal_rag/
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | `GET` | `/health/ready` | 服务、数据库和检索状态 |
-| `GET` | `/api/settings/status` | 查询脱敏后的本地模型与检索设置 |
-| `POST` | `/api/settings` | 保存本地模型与检索设置 |
+| `GET` | `/api/settings/status` | 查询脱敏后的模型、OCR 与检索设置 |
+| `POST` | `/api/settings` | 保存本地模型、OCR 与检索设置 |
 | `GET/POST` | `/api/knowledge-bases` | 资料库列表和创建 |
 | `POST` | `/api/documents/upload` | 上传并同步索引资料 |
 | `GET` | `/api/documents` | 查询资料列表 |
@@ -153,16 +180,19 @@ python -m pytest
 
 测试覆盖：
 
-- 文本切块、Markdown 章节和 PDF 页码传递。
+- Word、PPT、Excel、CSV、图片和 PDF 的分类解析。
+- 扫描 PDF 按页 OCR、普通 PDF 不误调用 OCR。
+- 混合多文件上传，以及 Markdown 章节和 PDF 页码传递。
 - 本地 Embedding 的确定性与召回。
 - 上传、去重、路径安全、索引和删除。
 - 无模型问答与引用。
 - HTML、健康检查和完整 API 流程。
-- 本地设置和 API Key 脱敏。
+- 本地设置、回答模型密钥和 OCR 密钥脱敏。
 
 ## 当前限制
 
-- 扫描版 PDF 尚未集成 OCR，需要先将图片文字转换成可提取文本。
+- OCR 依赖用户提供兼容视觉消息格式的接口；识别速度和准确率由所选服务决定。
+- 暂不直接读取旧版 `.doc`、`.ppt`、`.xls`，请先另存为 DOCX、PPTX、XLSX。
 - 上传与索引当前同步执行，超大文件会等待较久。
 - 默认 Hash Embedding 主要适合 Demo；高质量语义检索建议配置专业 Embedding 模型。
 - 当前是本地单用户应用，没有登录和多人权限体系。

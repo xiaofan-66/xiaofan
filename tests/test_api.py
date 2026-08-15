@@ -15,9 +15,12 @@ def test_html_and_health_are_served(tmp_path: Path) -> None:
         health = client.get("/health/ready")
         assert health.status_code == 200
         assert health.json()["status"] == "ready"
+        assert health.json()["ocr_ready"] is False
         page = client.get("/")
         assert page.status_code == 200
         assert "Personal RAG" in page.text
+        assert 'id="ocr-base-url"' in page.text
+        assert ".docx" in page.text
 
 
 def test_upload_chat_file_and_delete_flow(tmp_path: Path) -> None:
@@ -52,13 +55,43 @@ def test_settings_endpoint_masks_secret(tmp_path: Path) -> None:
     with client_for(tmp_path) as client:
         saved = client.post(
             "/api/settings",
-            json={"llm_base_url": "http://127.0.0.1:9999/v1", "llm_model": "local", "llm_api_key": "secret-value"},
+            json={
+                "llm_base_url": "http://127.0.0.1:9999/v1",
+                "llm_model": "local",
+                "llm_api_key": "secret-value",
+                "ocr_base_url": "http://127.0.0.1:9998/v1",
+                "ocr_model": "vision",
+                "ocr_api_key": "ocr-secret-value",
+            },
         )
         assert saved.status_code == 200
         body = saved.json()["settings"]
         assert body["has_api_key"] is True
+        assert body["has_ocr_api_key"] is True
+        assert body["ocr_ready"] is True
         assert "secret-value" not in saved.text
-        assert "secret-value" not in client.get("/api/settings/status").text
+        assert "ocr-secret-value" not in saved.text
+        status = client.get("/api/settings/status").text
+        assert "secret-value" not in status
+        assert "ocr-secret-value" not in status
+
+
+def test_mixed_multi_file_upload_uses_each_document_loader(tmp_path: Path) -> None:
+    with client_for(tmp_path) as client:
+        upload = client.post(
+            "/api/documents/upload",
+            data={"knowledge_base_id": "default"},
+            files=[
+                ("files", ("guide.txt", "普通文本资料".encode(), "text/plain")),
+                ("files", ("terms.csv", "术语,说明\nRAG,资料检索\n".encode(), "text/csv")),
+            ],
+        )
+
+        assert upload.status_code == 200, upload.text
+        items = upload.json()["items"]
+        assert len(items) == 2
+        assert {item["file_type"] for item in items} == {"txt", "csv"}
+        assert all(item["status"] == "ready" for item in items)
 
 
 def test_duplicate_upload_returns_clear_error(tmp_path: Path) -> None:

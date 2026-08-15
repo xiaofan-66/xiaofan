@@ -12,6 +12,7 @@ from personal_rag.config import Settings
 from personal_rag.database import Database
 from personal_rag.embeddings import Embedder
 from personal_rag.ingestion import SUPPORTED_EXTENSIONS, chunk_pages, load_document
+from personal_rag.ocr import OCRProvider, create_ocr_provider
 
 
 SAFE_FILENAME = re.compile(r"[^\w\-.\u3400-\u9fff]+", re.UNICODE)
@@ -24,10 +25,17 @@ class DuplicateDocumentError(ValueError):
 
 
 class DocumentService:
-    def __init__(self, settings: Settings, database: Database, embedder: Embedder) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        database: Database,
+        embedder: Embedder,
+        ocr: OCRProvider | None = None,
+    ) -> None:
         self.settings = settings
         self.database = database
         self.embedder = embedder
+        self.ocr = ocr if ocr is not None else create_ocr_provider(settings)
 
     @staticmethod
     def _safe_display_name(filename: str) -> str:
@@ -90,7 +98,7 @@ class DocumentService:
             return self.database.update_document(document_id, status="error", error_message="原始文件不存在") or document
         self.database.update_document(document_id, status="processing", error_message="")
         try:
-            pages = load_document(path)
+            pages = load_document(path, ocr=self.ocr)
             chunks = chunk_pages(
                 pages,
                 max_chars=self.settings.chunk_size,

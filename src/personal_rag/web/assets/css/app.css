@@ -227,6 +227,7 @@ button { cursor: pointer; }
 .modal-header p { margin: 5px 0 0; color: var(--muted); font-size: 12px; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
 .span-2 { grid-column: span 2; }
+.form-section-title { padding: 4px 0 8px; color: var(--ink); border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 750; }
 .form-field { display: grid; gap: 7px; margin-bottom: 15px; color: #4f5d56; font-size: 12px; font-weight: 650; }
 .form-field input, .form-field select, .form-field textarea { padding: 10px 11px; font-weight: 400; resize: vertical; }
 .form-field input[type="range"] { padding: 0; accent-color: var(--accent); box-shadow: none; border: 0; }

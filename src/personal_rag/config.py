@@ -19,6 +19,9 @@ LOCAL_SETTING_KEYS = {
     "llm_base_url",
     "llm_api_key",
     "llm_model",
+    "ocr_base_url",
+    "ocr_api_key",
+    "ocr_model",
     "embedding_provider",
     "embedding_model",
     "embedding_dimension",
@@ -71,6 +74,10 @@ class Settings:
     llm_api_key: str = ""
     llm_model: str = ""
     llm_timeout_seconds: float = 60.0
+    ocr_base_url: str = ""
+    ocr_api_key: str = ""
+    ocr_model: str = ""
+    ocr_timeout_seconds: float = 120.0
     embedding_provider: str = "hash"
     embedding_model: str = "hashing-char-v1"
     embedding_dimension: int = 768
@@ -84,6 +91,16 @@ class Settings:
     @property
     def llm_ready(self) -> bool:
         return bool(self.llm_base_url and self.llm_model)
+
+    @property
+    def ocr_ready(self) -> bool:
+        return bool(self.ocr_base_url and self.ocr_model)
+
+    @property
+    def ocr_version(self) -> str:
+        if not self.ocr_ready:
+            return "disabled"
+        return f"openai-compatible:{self.ocr_base_url}:{self.ocr_model}"
 
     @property
     def embedding_version(self) -> str:
@@ -100,6 +117,11 @@ class Settings:
             "has_api_key": bool(self.llm_api_key),
             "masked_api_key": mask_secret(self.llm_api_key),
             "llm_ready": self.llm_ready,
+            "ocr_base_url": self.ocr_base_url,
+            "ocr_model": self.ocr_model,
+            "has_ocr_api_key": bool(self.ocr_api_key),
+            "masked_ocr_api_key": mask_secret(self.ocr_api_key),
+            "ocr_ready": self.ocr_ready,
             "embedding_provider": self.embedding_provider,
             "embedding_model": self.embedding_model,
             "embedding_dimension": self.embedding_dimension,
@@ -137,6 +159,10 @@ def load_settings(*, data_dir: str | Path | None = None) -> Settings:
         llm_api_key=str(value("LLM_API_KEY", "llm_api_key", "")).strip(),
         llm_model=str(value("LLM_MODEL", "llm_model", "")).strip(),
         llm_timeout_seconds=_as_float(os.getenv("LLM_TIMEOUT_SECONDS"), 60.0),
+        ocr_base_url=str(value("OCR_BASE_URL", "ocr_base_url", "")).strip(),
+        ocr_api_key=str(value("OCR_API_KEY", "ocr_api_key", "")).strip(),
+        ocr_model=str(value("OCR_MODEL", "ocr_model", "")).strip(),
+        ocr_timeout_seconds=_as_float(os.getenv("OCR_TIMEOUT_SECONDS"), 120.0),
         embedding_provider=provider,
         embedding_model=str(value("EMBEDDING_MODEL", "embedding_model", "hashing-char-v1")).strip() or "hashing-char-v1",
         embedding_dimension=max(64, _as_int(value("EMBEDDING_DIMENSION", "embedding_dimension", 768), 768)),
@@ -160,13 +186,13 @@ def save_local_settings(path: Path, updates: Mapping[str, Any]) -> dict[str, Any
     for key, raw_value in updates.items():
         if key not in LOCAL_SETTING_KEYS or raw_value is None:
             continue
-        if key == "llm_api_key" and str(raw_value).strip() in {"", "********"}:
+        if key in {"llm_api_key", "ocr_api_key"} and str(raw_value).strip() in {"", "********"}:
             continue
         current[key] = raw_value
     temporary = path.with_suffix(".json.tmp")
     temporary.write_text(json.dumps(current, ensure_ascii=False, indent=2), encoding="utf-8")
     temporary.replace(path)
-    return {key: value for key, value in current.items() if key != "llm_api_key"}
+    return {key: value for key, value in current.items() if key not in {"llm_api_key", "ocr_api_key"}}
 
 
 def mask_secret(value: str) -> str:

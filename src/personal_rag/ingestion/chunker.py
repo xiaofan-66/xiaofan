@@ -86,6 +86,7 @@ def chunk_pages(
                         page_number=page.page_number,
                         section_title=section_title,
                         chunk_index=len(chunks) + 1,
+                        metadata=dict(page.metadata),
                     )
                 )
     return chunks

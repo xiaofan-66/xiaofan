@@ -24,6 +24,9 @@ class SettingsUpdate(BaseModel):
     llm_base_url: str | None = Field(default=None, max_length=500)
     llm_api_key: str | None = Field(default=None, max_length=1000)
     llm_model: str | None = Field(default=None, max_length=200)
+    ocr_base_url: str | None = Field(default=None, max_length=500)
+    ocr_api_key: str | None = Field(default=None, max_length=1000)
+    ocr_model: str | None = Field(default=None, max_length=200)
     embedding_provider: Literal["hash", "openai"] | None = None
     embedding_model: str | None = Field(default=None, max_length=200)
     embedding_dimension: int | None = Field(default=None, ge=64, le=8192)

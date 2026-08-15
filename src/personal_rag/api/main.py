@@ -76,6 +76,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "status": "ready",
             "database": current.database.health(),
             "llm_ready": current.settings.llm_ready,
+            "ocr_ready": current.settings.ocr_ready,
+            "ocr_model": current.settings.ocr_model,
             "embedding_provider": current.settings.embedding_provider,
             "embedding_version": current.embedder.version,
         }
@@ -87,6 +89,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @application.post("/api/settings")
     def update_settings(payload: SettingsUpdate) -> dict[str, Any]:
         current = runtime()
+        previous_ocr_version = current.settings.ocr_version
         updates = payload.model_dump(exclude_none=True)
         save_local_settings(current.settings.local_settings_path, updates)
         refreshed = load_settings(data_dir=current.settings.data_dir)
@@ -98,6 +101,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 document.get("needs_reindex")
                 for document in application.state.runtime.documents.list_documents()
             ),
+            "ocr_settings_changed": previous_ocr_version != refreshed.ocr_version,
         }
 
     @application.get("/api/knowledge-bases")

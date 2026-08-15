@@ -11,6 +11,7 @@ class PageText:
     content: str
     page_number: int | None = None
     section_title: str | None = None
+    metadata: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

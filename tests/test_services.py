@@ -56,10 +56,21 @@ def test_filename_cannot_escape_upload_directory(tmp_path: Path) -> None:
     assert stored["filename"] == "secret.txt"
 
 
-def test_local_settings_never_return_api_key(tmp_path: Path) -> None:
+def test_local_settings_never_return_api_keys(tmp_path: Path) -> None:
     path = tmp_path / "runtime" / "settings.json"
-    visible = save_local_settings(path, {"llm_api_key": "super-secret-key", "llm_model": "demo"})
+    visible = save_local_settings(
+        path,
+        {
+            "llm_api_key": "super-secret-key",
+            "llm_model": "demo",
+            "ocr_api_key": "ocr-super-secret-key",
+            "ocr_model": "vision",
+        },
+    )
     assert "llm_api_key" not in visible
+    assert "ocr_api_key" not in visible
     settings = load_settings(data_dir=tmp_path)
     assert settings.llm_api_key == "super-secret-key"
+    assert settings.ocr_api_key == "ocr-super-secret-key"
     assert "super-secret-key" not in str(settings.public_dict())
+    assert "ocr-super-secret-key" not in str(settings.public_dict())
