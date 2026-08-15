@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="本地优先的个人 RAG 资料助手">
+  <title>Personal RAG · 个人资料助手</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23216b50'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-family='Arial' font-size='34' font-weight='700' fill='white'%3ER%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">R</div>
+        <div>
+          <h1>Personal RAG</h1>
+          <p>个人资料助手</p>
+        </div>
+      </div>
+
+      <section class="sidebar-section">
+        <div class="section-label-row">
+          <label class="section-label" for="knowledge-base-select">资料库</label>
+          <button id="create-kb-button" class="icon-button" title="新建资料库" aria-label="新建资料库">＋</button>
+        </div>
+        <select id="knowledge-base-select" class="field"></select>
+      </section>
+
+      <section class="sidebar-section grow">
+        <div class="section-label-row">
+          <span class="section-label">资料</span>
+          <span id="document-count" class="muted tiny">0 个</span>
+        </div>
+
+        <label id="upload-zone" class="upload-zone" for="file-input">
+          <span class="upload-icon" aria-hidden="true">↑</span>
+          <strong>上传资料</strong>
+          <small>拖放或选择 PDF、MD、TXT</small>
+          <input id="file-input" type="file" accept=".pdf,.md,.markdown,.txt" multiple hidden>
+        </label>
+        <div id="upload-progress" class="upload-progress hidden" role="status">
+          <span class="spinner"></span>
+          <span>正在解析并建立索引…</span>
+        </div>
+
+        <div class="scope-hint">
+          <span>勾选资料可限定问答范围</span>
+          <button id="clear-scope-button" class="text-button">清除</button>
+        </div>
+        <div id="document-list" class="document-list" aria-live="polite"></div>
+      </section>
+
+      <footer class="sidebar-footer">
+        <button id="settings-button" class="secondary-button full-width">
+          <span aria-hidden="true">⚙</span> 模型与检索设置
+        </button>
+        <div class="runtime-line">
+          <span id="runtime-dot" class="status-dot"></span>
+          <span id="runtime-text">正在检查服务…</span>
+        </div>
+      </footer>
+    </aside>
+
+    <main class="chat-panel">
+      <header class="chat-header">
+        <div>
+          <h2 id="chat-title">与资料对话</h2>
+          <p id="scope-label">当前检索整个资料库</p>
+        </div>
+        <div class="header-actions">
+          <span id="model-badge" class="model-badge">检索摘录模式</span>
+          <button id="new-chat-button" class="secondary-button">新对话</button>
+        </div>
+      </header>
+
+      <div id="messages" class="messages" aria-live="polite">
+        <section id="welcome" class="welcome-card">
+          <div class="welcome-mark" aria-hidden="true">◎</div>
+          <h2>从你的资料中寻找答案</h2>
+          <p>上传资料后直接提问。回答会附带文件名、页码与原文片段，没有可靠依据时会明确说明。</p>
+          <div class="suggestions">
+            <button class="suggestion" data-question="请概括这些资料的主要内容">概括主要内容</button>
+            <button class="suggestion" data-question="资料中最重要的结论有哪些？">提取重要结论</button>
+            <button class="suggestion" data-question="请解释资料中的核心概念">解释核心概念</button>
+          </div>
+        </section>
+      </div>
+
+      <div class="composer-wrap">
+        <form id="chat-form" class="composer">
+          <textarea id="question-input" rows="1" maxlength="2000" placeholder="询问你的资料…" aria-label="问题"></textarea>
+          <button id="send-button" type="submit" class="send-button" aria-label="发送问题">➤</button>
+        </form>
+        <p class="composer-note">回答由检索资料生成，请核对原文与页码。</p>
+      </div>
+    </main>
+  </div>
+
+  <dialog id="settings-dialog" class="modal">
+    <form id="settings-form" method="dialog">
+      <div class="modal-header">
+        <div>
+          <h2>模型与检索设置</h2>
+          <p>未配置大模型时，应用仍会返回最相关的资料摘录。</p>
+        </div>
+        <button type="button" class="icon-button close-dialog" aria-label="关闭">×</button>
+      </div>
+
+      <div class="form-grid">
+        <label class="form-field span-2">
+          <span>API Base URL</span>
+          <input id="llm-base-url" type="url" placeholder="例如 https://api.example.com/v1">
+        </label>
+        <label class="form-field">
+          <span>模型名称</span>
+          <input id="llm-model" type="text" placeholder="模型名称">
+        </label>
+        <label class="form-field">
+          <span>API Key</span>
+          <input id="llm-api-key" type="password" autocomplete="off" placeholder="留空表示不修改">
+          <small id="api-key-hint">尚未配置</small>
+        </label>
+        <label class="form-field">
+          <span>Embedding 方式</span>
+          <select id="embedding-provider">
+            <option value="hash">本地 Hash（零配置）</option>
+            <option value="openai">OpenAI-compatible API</option>
+          </select>
+        </label>
+        <label class="form-field">
+          <span>Embedding 模型</span>
+          <input id="embedding-model" type="text" placeholder="hashing-char-v1">
+        </label>
+        <label class="form-field">
+          <span>向量维度</span>
+          <input id="embedding-dimension" type="number" min="64" max="8192">
+        </label>
+        <label class="form-field">
+          <span>召回数量 Top K</span>
+          <input id="top-k" type="number" min="1" max="20">
+        </label>
+        <label class="form-field span-2">
+          <span>最低相关度 <strong id="threshold-value">0.08</strong></span>
+          <input id="score-threshold" type="range" min="-0.2" max="0.8" step="0.01">
+          <small>如果经常没有召回，可适当调低；如果无关资料较多，可调高。</small>
+        </label>
+      </div>
+
+      <div class="privacy-note">
+        <strong>隐私提醒</strong>
+        <p>使用远程模型或远程 Embedding 时，检索片段会发送给对应服务商。敏感资料请使用可信的本地接口。</p>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="secondary-button close-dialog">取消</button>
+        <button type="submit" class="primary-button">保存设置</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="knowledge-base-dialog" class="modal compact">
+    <form id="knowledge-base-form" method="dialog">
+      <div class="modal-header">
+        <div>
+          <h2>新建资料库</h2>
+          <p>用资料库区分不同主题或项目。</p>
+        </div>
+        <button type="button" class="icon-button close-dialog" aria-label="关闭">×</button>
+      </div>
+      <label class="form-field">
+        <span>名称</span>
+        <input id="knowledge-base-name" type="text" maxlength="80" required placeholder="例如：项目资料">
+      </label>
+      <label class="form-field">
+        <span>说明</span>
+        <textarea id="knowledge-base-description" maxlength="300" rows="3" placeholder="可选"></textarea>
+      </label>
+      <div class="modal-actions">
+        <button type="button" class="secondary-button close-dialog">取消</button>
+        <button type="submit" class="primary-button">创建</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast hidden" role="alert"></div>
+
+  <script type="module" src="/assets/js/app.js"></script>
+</body>
+</html>

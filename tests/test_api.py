@@ -1,0 +1,70 @@
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from personal_rag.api.main import create_app
+from personal_rag.config import load_settings
+
+
+def client_for(tmp_path: Path) -> TestClient:
+    return TestClient(create_app(load_settings(data_dir=tmp_path)))
+
+
+def test_html_and_health_are_served(tmp_path: Path) -> None:
+    with client_for(tmp_path) as client:
+        health = client.get("/health/ready")
+        assert health.status_code == 200
+        assert health.json()["status"] == "ready"
+        page = client.get("/")
+        assert page.status_code == 200
+        assert "Personal RAG" in page.text
+
+
+def test_upload_chat_file_and_delete_flow(tmp_path: Path) -> None:
+    with client_for(tmp_path) as client:
+        upload = client.post(
+            "/api/documents/upload",
+            data={"knowledge_base_id": "default"},
+            files={"files": ("guide.txt", "资料助手会显示引用来源。".encode(), "text/plain")},
+        )
+        assert upload.status_code == 200, upload.text
+        document = upload.json()["items"][0]
+        assert document["status"] == "ready"
+
+        answer = client.post(
+            "/api/chat",
+            json={"question": "资料助手会显示什么？", "knowledge_base_id": "default"},
+        )
+        assert answer.status_code == 200, answer.text
+        payload = answer.json()
+        assert payload["no_recall"] is False
+        assert payload["citations"][0]["filename"] == "guide.txt"
+
+        source = client.get(f"/api/documents/{document['id']}/file")
+        assert source.status_code == 200
+
+        deleted = client.delete(f"/api/documents/{document['id']}")
+        assert deleted.status_code == 200
+        assert client.get("/api/documents?knowledge_base_id=default").json()["items"] == []
+
+
+def test_settings_endpoint_masks_secret(tmp_path: Path) -> None:
+    with client_for(tmp_path) as client:
+        saved = client.post(
+            "/api/settings",
+            json={"llm_base_url": "http://127.0.0.1:9999/v1", "llm_model": "local", "llm_api_key": "secret-value"},
+        )
+        assert saved.status_code == 200
+        body = saved.json()["settings"]
+        assert body["has_api_key"] is True
+        assert "secret-value" not in saved.text
+        assert "secret-value" not in client.get("/api/settings/status").text
+
+
+def test_duplicate_upload_returns_clear_error(tmp_path: Path) -> None:
+    with client_for(tmp_path) as client:
+        files = {"files": ("same.txt", b"same content", "text/plain")}
+        assert client.post("/api/documents/upload", files=files).status_code == 200
+        duplicate = client.post("/api/documents/upload", files=files)
+        assert duplicate.status_code == 400
+        assert duplicate.json()["errors"][0]["duplicate"] is True

@@ -1,0 +1,36 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+dist/
+
+# Personal data and generated runtime files
+data/uploads/
+data/runtime/
+data/vector_store/
+data/model_cache/
+data/**/*.db
+data/**/*.sqlite
+models/
+logs/
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local work files
+.codex_tmp/
+*.tmp
+~$*
